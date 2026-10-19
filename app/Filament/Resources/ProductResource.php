@@ -76,6 +76,11 @@ class ProductResource extends Resource
                                 };
                             })
                             ->helperText('С этого количества все штуки продаются по оптовой цене. Промокоды на опт не действуют.'),
+                        Forms\Components\Toggle::make('skips_delivery')
+                            ->label('Без доставки')
+                            ->default(false)
+                            ->columnSpanFull()
+                            ->helperText('Для лекции и других товаров, которые никуда не отправляются. Если в корзине только такие товары, покупатель не указывает адрес и не платит за доставку.'),
                         Forms\Components\TextInput::make('wholesale_price')
                             ->label('Оптовая цена')
                             ->numeric()

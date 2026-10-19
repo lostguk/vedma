@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\V1;
 
 use App\Models\Product;
+use App\Models\StoreSetting;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -25,6 +26,7 @@ class ProductResource extends JsonResource
             'old_price' => $this->old_price,
             'wholesale_min_qty' => $this->hasWholesaleOffer() ? $this->wholesale_min_qty : null,
             'wholesale_price' => $this->hasWholesaleOffer() ? $this->wholesale_price : null,
+            'skips_delivery' => (bool) $this->skips_delivery,
             'is_new' => $this->is_new,
             'is_bestseller' => $this->is_bestseller,
             'dimensions' => $this->dimensions,
@@ -43,6 +45,10 @@ class ProductResource extends JsonResource
             'thumb_small_url' => $this->getFirstMediaUrl(Product::IMAGES_COLLECTION, 'thumb'),
             'stock' => $this->stock,
             'in_stock' => $this->isInStock(),
+            'disclaimer' => $this->when(
+                $request->routeIs('api.v1.products.show'),
+                fn (): ?string => StoreSetting::productDisclaimer(),
+            ),
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

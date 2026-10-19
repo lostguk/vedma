@@ -7,6 +7,7 @@ namespace App\Repositories;
 use App\Models\Order;
 use App\Models\OrderItem;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 
 final class OrderRepository extends BaseRepository
@@ -40,6 +41,23 @@ final class OrderRepository extends BaseRepository
         }
 
         return new Collection($created);
+    }
+
+    /**
+     * @param  Collection<int, Order>  $orders
+     */
+    public function loadConversations(Collection $orders): void
+    {
+        $orders->load(['topic' => function ($query): void {
+            $query->withCount(['messages as unread_messages_count' => function (Builder $query): void {
+                $query->whereHas('user', function (Builder $userQuery): void {
+                    $userQuery->where('is_admin', true);
+                })->where(function (Builder $query): void {
+                    $query->whereNull('topics.user_last_read_at')
+                        ->orWhereColumn('messages.created_at', '>', 'topics.user_last_read_at');
+                });
+            }]);
+        }]);
     }
 
     /**

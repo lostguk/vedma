@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Resources\V1;
 
 use App\Models\HeroSlide;
+use App\Models\HomeNotice;
 use App\Models\PromoBanner;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
@@ -22,9 +23,13 @@ final class HomePageContentResource extends JsonResource
             ->get();
 
         $promo = PromoBanner::current();
+        $notice = HomeNotice::visible();
 
         return [
             'slides' => HeroSlideResource::collection($slides),
+            'notice' => $notice ? [
+                'text' => $notice->text,
+            ] : null,
             'promo' => $promo ? new PromoBannerResource($promo) : null,
             'categories' => HomePageCategoryResource::collection($categories),
         ];

@@ -32,6 +32,7 @@ final class MessageRepository extends BaseRepository
     public function countUnreadForUser(int $userId): int
     {
         return (int) $this->baseUnreadMessagesQuery()
+            ->whereNull('topics.order_id')
             ->where('topics.user_id', $userId)
             ->where('users.is_admin', true)
             ->where(function (Builder $query) {
@@ -47,6 +48,22 @@ final class MessageRepository extends BaseRepository
     public function countUnreadForAdmin(): int
     {
         return (int) $this->baseUnreadMessagesQuery()
+            ->whereNull('topics.order_id')
+            ->where('users.is_admin', false)
+            ->where(function (Builder $query) {
+                $query->whereNull('topics.admin_last_read_at')
+                    ->orWhereColumn('messages.created_at', '>', 'topics.admin_last_read_at');
+            })
+            ->count();
+    }
+
+    /**
+     * Непрочитанные ответы покупателей в переписках заказов.
+     */
+    public function countUnreadOrderRepliesForAdmin(): int
+    {
+        return (int) $this->baseUnreadMessagesQuery()
+            ->whereNotNull('topics.order_id')
             ->where('users.is_admin', false)
             ->where(function (Builder $query) {
                 $query->whereNull('topics.admin_last_read_at')

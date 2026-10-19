@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Models\Order;
+use App\Models\Product;
 use App\Models\User;
 use App\Repositories\OrderRepository;
 use App\Repositories\ProductRepository;
@@ -35,6 +36,7 @@ final readonly class OrderService
         private AddressSuggestService $addressSuggestService,
         private VerificationResendLimiter $verificationResendLimiter,
         private CartService $cartService,
+        private OrderConversationService $orderConversationService,
     ) {}
 
     /**
@@ -79,7 +81,8 @@ final readonly class OrderService
             $totalWithDiscount = (int) round((float) ($calculated['total_with_discount'] ?? 0));
 
             // 3.1. Серверный расчёт стоимости доставки через MetaShip
-            $deliveryPrice = $this->calculateDeliveryPrice($data);
+            $skipsDelivery = Product::everySkipsDelivery(collect($data['items'])->pluck('id')->all());
+            $deliveryPrice = $skipsDelivery ? null : $this->calculateDeliveryPrice($data);
 
             // 3.2. Списание остатков со склада
             $this->productStockService->deduct($calculatedItems);
@@ -92,7 +95,7 @@ final readonly class OrderService
                 'middle_name' => $data['middle_name'] ?? null,
                 'email' => $data['email'],
                 'phone' => $data['phone'] ?? null,
-                'address' => $data['address'] ?? null,
+                'address' => $skipsDelivery ? null : ($data['address'] ?? null),
                 'promo_code_id' => $promo?->id,
                 'total_price' => $totalWithDiscount,
                 'total_price_without_discount' => $totalWithoutDiscount,
@@ -101,7 +104,7 @@ final readonly class OrderService
                 'payment_type' => null,
                 'paid_at' => null,
                 'comment' => $data['comment'] ?? null,
-                'delivery_type' => $data['delivery_type'] ?? null,
+                'delivery_type' => $skipsDelivery ? null : ($data['delivery_type'] ?? null),
                 'delivery_price' => $deliveryPrice,
                 'delivery_status' => null,
                 'delivery_data' => null,
@@ -125,6 +128,7 @@ final readonly class OrderService
 
             if ($user instanceof User) {
                 $this->cartService->clear($user);
+                $this->orderConversationService->ensure($order);
             }
 
             return [$order, $registeredUser];
@@ -147,7 +151,11 @@ final readonly class OrderService
      */
     public function getUserOrders(int $userId, int $perPage = 15): LengthAwarePaginator
     {
-        return $this->orderRepository->getByUserId($userId, $perPage);
+        $orders = $this->orderRepository->getByUserId($userId, $perPage);
+        $this->orderConversationService->ensureFor($orders->getCollection());
+        $this->orderRepository->loadConversations($orders->getCollection());
+
+        return $orders;
     }
 
     /**

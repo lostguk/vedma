@@ -41,7 +41,7 @@ class TopicResource extends Resource
 
     public static function getEloquentQuery(): Builder
     {
-        $query = parent::getEloquentQuery();
+        $query = parent::getEloquentQuery()->whereNull('order_id');
         $user = Filament::auth()->user();
 
         if (! $user || ! $user->is_admin) {

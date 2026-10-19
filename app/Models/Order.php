@@ -4,10 +4,13 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasManyThrough;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Support\Carbon;
 
 /**
@@ -38,6 +41,7 @@ use Illuminate\Support\Carbon;
  * @property-read PromoCode|null $promoCode
  * @property-read OrderItem[] $items
  * @property-read Payment[] $payments
+ * @property-read Topic|null $topic
  * @property-read int|null $items_count
  * @property-read int|null $payments_count
  *
@@ -132,5 +136,51 @@ final class Order extends Model
     public function payments(): HasMany
     {
         return $this->hasMany(Payment::class);
+    }
+
+    public function topic(): HasOne
+    {
+        return $this->hasOne(Topic::class);
+    }
+
+    public function conversationMessages(): HasManyThrough
+    {
+        return $this->hasManyThrough(
+            Message::class,
+            Topic::class,
+            'order_id',
+            'topic_id',
+            'id',
+            'id',
+        );
+    }
+
+    /**
+     * Локальный ключ для переписки в админке: сообщения темы этого заказа.
+     */
+    public function getConversationTopicIdAttribute(): ?int
+    {
+        $topicId = $this->relationLoaded('topic')
+            ? $this->topic?->id
+            : $this->topic()->value('id');
+
+        return $topicId !== null ? (int) $topicId : null;
+    }
+
+    public function messages(): HasMany
+    {
+        return $this->hasMany(Message::class, 'topic_id', 'conversation_topic_id');
+    }
+
+    public function scopeWithUnreadCustomerReplies(Builder $query): Builder
+    {
+        return $query->withCount(['conversationMessages as customer_replies_count' => function (Builder $query): void {
+            $query->whereHas('user', function (Builder $userQuery): void {
+                $userQuery->where('is_admin', false);
+            })->where(function (Builder $query): void {
+                $query->whereNull('topics.admin_last_read_at')
+                    ->orWhereColumn('messages.created_at', '>', 'topics.admin_last_read_at');
+            });
+        }]);
     }
 }

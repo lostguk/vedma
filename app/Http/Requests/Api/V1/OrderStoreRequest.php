@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Models\Product;
 use Illuminate\Contracts\Validation\ValidationRule;
 use Illuminate\Foundation\Http\FormRequest;
 
@@ -30,13 +31,13 @@ class OrderStoreRequest extends FormRequest
             'items.*.count' => ['required', 'integer', 'gte:1'],
             'promo_code' => ['nullable', 'string', 'max:32'],
             'register' => ['required', 'boolean'],
-            'delivery_type' => ['required', 'in:PostOffice,Cdek'],
+            'delivery_type' => [$this->orderSkipsDelivery() ? 'nullable' : 'required', 'in:PostOffice,Cdek'],
             'first_name' => ['required', 'string', 'max:64'],
             'last_name' => ['required', 'string', 'max:64'],
             'middle_name' => ['nullable', 'string', 'max:64'],
             'email' => ['required', 'email', 'max:128'],
             'phone' => ['nullable', 'string', 'max:32'],
-            'address' => ['required', 'string', 'max:255'],
+            'address' => [$this->orderSkipsDelivery() ? 'nullable' : 'required', 'string', 'max:255'],
             'password' => ['required_if:register,true', 'string', 'min:8', 'max:64'],
         ];
     }
@@ -54,6 +55,16 @@ class OrderStoreRequest extends FormRequest
             'delivery_type' => 'Некорректный тип доставки',
             'password.required_if' => 'Пароль обязателен при регистрации.',
         ];
+    }
+
+    private function orderSkipsDelivery(): bool
+    {
+        $items = $this->input('items', []);
+        if (! is_array($items)) {
+            return false;
+        }
+
+        return Product::everySkipsDelivery(array_column($items, 'id'));
     }
 
     public function withValidator($validator): void

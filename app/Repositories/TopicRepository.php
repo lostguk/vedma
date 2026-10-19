@@ -21,6 +21,7 @@ final class TopicRepository extends BaseRepository
     public function getByUserId(int $userId, int $perPage = 15): LengthAwarePaginator
     {
         return $this->model->where('user_id', $userId)
+            ->whereNull('order_id')
             ->withCount('messages')
             ->withCount(['messages as unread_messages_count' => function (Builder $query) {
                 $query->whereHas('user', function (Builder $userQuery) {

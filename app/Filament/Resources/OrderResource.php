@@ -5,6 +5,7 @@ namespace App\Filament\Resources;
 use App\Filament\Resources\OrderResource\Pages;
 use App\Filament\Resources\OrderResource\RelationManagers;
 use App\Models\Order;
+use App\Repositories\MessageRepository;
 use App\Services\ProductStockService;
 use Filament\Forms\Components\DateTimePicker;
 use Filament\Forms\Components\Placeholder;
@@ -17,6 +18,7 @@ use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
 use Filament\Tables;
 use Filament\Tables\Table;
+use Illuminate\Database\Eloquent\Builder;
 use RuntimeException;
 
 class OrderResource extends Resource
@@ -32,6 +34,23 @@ class OrderResource extends Resource
     protected static ?string $modelLabel = 'заказ';
 
     protected static ?string $pluralModelLabel = 'заказы';
+
+    public static function getNavigationBadge(): ?string
+    {
+        $count = app(MessageRepository::class)->countUnreadOrderRepliesForAdmin();
+
+        return $count > 0 ? (string) $count : null;
+    }
+
+    public static function getNavigationBadgeColor(): ?string
+    {
+        return 'warning';
+    }
+
+    public static function getEloquentQuery(): Builder
+    {
+        return parent::getEloquentQuery()->withUnreadCustomerReplies();
+    }
 
     public static function form(Form $form): Form
     {
@@ -155,7 +174,7 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('user.id')->label('ID пользователя')->sortable(),
                 Tables\Columns\TextColumn::make('user.email')->label('Email пользователя')->searchable(),
                 Tables\Columns\TextColumn::make('first_name')->label('Имя'),
-                Tables\Columns\TextColumn::make('last_name')->label('Фамилия'),
+                Tables\Columns\TextColumn::make('last_name')->label('Фамилия')->searchable(),
                 Tables\Columns\TextColumn::make('email')->label('Email')->searchable(),
                 Tables\Columns\TextColumn::make('total_price_without_discount')->label('Без скидки')->money('RUB')->sortable(),
                 Tables\Columns\TextColumn::make('total_price')->label('Со скидкой')->money('RUB')->sortable(),
@@ -189,6 +208,11 @@ class OrderResource extends Resource
                         'delivered' => 'Доставлен',
                     ])
                     ->sortable(),
+                Tables\Columns\TextColumn::make('customer_replies_count')
+                    ->label('Новые сообщения')
+                    ->badge()
+                    ->color(static fn ($state): string => (int) $state > 0 ? 'warning' : 'gray')
+                    ->sortable(),
                 Tables\Columns\TextColumn::make('delivery_type')->label('Доставка'),
                 Tables\Columns\TextColumn::make('created_at')->label('Создан')->dateTime('d.m.Y H:i')->sortable(),
             ])
@@ -202,6 +226,13 @@ class OrderResource extends Resource
                         'paid' => 'Оплачен',
                         'refunded' => 'Возврат',
                         'cancelled' => 'Отменён',
+                    ]),
+                Tables\Filters\SelectFilter::make('delivery_status')
+                    ->label('Статус доставки')
+                    ->options([
+                        'pending' => 'Ожидает',
+                        'shipped' => 'Отправлен',
+                        'delivered' => 'Доставлен',
                     ]),
             ])
             ->actions([
@@ -246,6 +277,7 @@ class OrderResource extends Resource
         return [
             RelationManagers\ItemsRelationManager::class,
             RelationManagers\PaymentsRelationManager::class,
+            RelationManagers\OrderMessagesRelationManager::class,
         ];
     }
 

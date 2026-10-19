@@ -14,6 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property string $title
  * @property string $status
  * @property int $user_id
+ * @property int|null $order_id
  * @property \Illuminate\Support\Carbon|null $user_last_read_at
  * @property \Illuminate\Support\Carbon|null $admin_last_read_at
  * @property \Illuminate\Support\Carbon|null $created_at
@@ -21,6 +22,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read \Illuminate\Database\Eloquent\Collection<int, \App\Models\Message> $messages
  * @property-read int|null $messages_count
  * @property-read \App\Models\User $user
+ * @property-read \App\Models\Order|null $order
  *
  * @method static \Database\Factories\TopicFactory factory($count = null, $state = [])
  * @method static \Illuminate\Database\Eloquent\Builder<static>|Topic newModelQuery()
@@ -50,6 +52,7 @@ final class Topic extends Model
         'title',
         'status',
         'user_id',
+        'order_id',
         'user_last_read_at',
         'admin_last_read_at',
     ];
@@ -61,6 +64,7 @@ final class Topic extends Model
      */
     protected $casts = [
         'status' => 'string',
+        'order_id' => 'integer',
         'user_last_read_at' => 'datetime',
         'admin_last_read_at' => 'datetime',
     ];
@@ -71,6 +75,11 @@ final class Topic extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
     }
 
     /**

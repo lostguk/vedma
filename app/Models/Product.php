@@ -98,6 +98,7 @@ final class Product extends Model implements HasMedia
         'length',
         'is_new',
         'is_bestseller',
+        'skips_delivery',
         'stock',
     ];
 
@@ -117,6 +118,7 @@ final class Product extends Model implements HasMedia
         'length' => 'float',
         'is_new' => 'boolean',
         'is_bestseller' => 'boolean',
+        'skips_delivery' => 'boolean',
         'stock' => 'integer',
     ];
 
@@ -126,6 +128,28 @@ final class Product extends Model implements HasMedia
     public function isInStock(): bool
     {
         return $this->stock === null || $this->stock > 0;
+    }
+
+    /**
+     * Заказ не требует доставки, только если каждая позиция помечена «без доставки».
+     *
+     * @param  array<int, mixed>  $ids
+     */
+    public static function everySkipsDelivery(array $ids): bool
+    {
+        $ids = array_values(array_unique(array_filter(array_map(
+            static fn (mixed $id): int => (int) $id,
+            $ids,
+        ))));
+
+        if ($ids === []) {
+            return false;
+        }
+
+        $flags = self::query()->whereIn('id', $ids)->pluck('skips_delivery');
+
+        return $flags->count() === count($ids)
+            && $flags->every(static fn (mixed $flag): bool => (bool) $flag);
     }
 
     /**

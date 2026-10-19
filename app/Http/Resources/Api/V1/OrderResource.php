@@ -48,6 +48,27 @@ class OrderResource extends JsonResource
             'status' => $this->statusLabel($this->status),
             'created_at' => $this->created_at?->toDateTimeString(),
             'items' => OrderItemResource::collection($this->whenLoaded('items')),
+            'conversation' => $this->conversationPayload(),
+        ];
+    }
+
+    /**
+     * @return array{topic_id: int, unread_count: int}|null
+     */
+    private function conversationPayload(): ?array
+    {
+        if ($this->user_id === null) {
+            return null;
+        }
+
+        $topic = $this->relationLoaded('topic') ? $this->topic : $this->topic()->first();
+        if ($topic === null) {
+            return null;
+        }
+
+        return [
+            'topic_id' => $topic->id,
+            'unread_count' => (int) ($topic->unread_messages_count ?? 0),
         ];
     }
 

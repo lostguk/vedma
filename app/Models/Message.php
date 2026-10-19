@@ -4,12 +4,14 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\OrderConversationService;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Spatie\MediaLibrary\HasMedia;
 use Spatie\MediaLibrary\InteractsWithMedia;
 use Spatie\MediaLibrary\MediaCollections\Models\Media;
+use Throwable;
 
 /**
  * @property int $id
@@ -70,6 +72,14 @@ final class Message extends Model implements HasMedia
                 $message->topic->forceFill([
                     'admin_last_read_at' => $message->created_at,
                 ])->save();
+
+                if ($message->topic->order_id !== null) {
+                    try {
+                        app(OrderConversationService::class)->notifyCustomer($message);
+                    } catch (Throwable $exception) {
+                        report($exception);
+                    }
+                }
 
                 return;
             }

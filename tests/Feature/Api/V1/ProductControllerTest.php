@@ -35,6 +35,7 @@ class ProductControllerTest extends TestCase
                     'old_price',
                     'wholesale_min_qty',
                     'wholesale_price',
+                    'skips_delivery',
                     'is_new',
                     'is_bestseller',
                     'dimensions' => [
@@ -95,6 +96,7 @@ class ProductControllerTest extends TestCase
                     'old_price',
                     'wholesale_min_qty',
                     'wholesale_price',
+                    'skips_delivery',
                     'is_new',
                     'is_bestseller',
                 ],
@@ -293,6 +295,7 @@ class ProductControllerTest extends TestCase
                         'old_price',
                         'wholesale_min_qty',
                         'wholesale_price',
+                        'skips_delivery',
                         'is_new',
                         'is_bestseller',
                         'dimensions',

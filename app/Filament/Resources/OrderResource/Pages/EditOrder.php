@@ -6,6 +6,7 @@ use App\Filament\Resources\OrderResource;
 use App\Models\Order;
 use App\Repositories\PaymentRepository;
 use App\Services\Export\OrderExcelExporter;
+use App\Services\OrderConversationService;
 use App\Services\Payment\PaymentService;
 use App\Services\ProductStockService;
 use Filament\Actions;
@@ -17,6 +18,17 @@ use RuntimeException;
 class EditOrder extends EditRecord
 {
     protected static string $resource = OrderResource::class;
+
+    public function mount(int|string $record): void
+    {
+        parent::mount($record);
+
+        $order = $this->getRecord();
+        if ($order instanceof Order && $order->user_id !== null) {
+            app(OrderConversationService::class)->ensure($order);
+            $order->unsetRelation('topic');
+        }
+    }
 
     protected function getHeaderActions(): array
     {
