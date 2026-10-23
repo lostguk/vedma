@@ -170,11 +170,30 @@ class OrderResource extends Resource
     {
         return $table
             ->columns([
-                Tables\Columns\TextColumn::make('id')->label('ID')->sortable(),
-                Tables\Columns\TextColumn::make('user.id')->label('ID пользователя')->sortable(),
-                Tables\Columns\TextColumn::make('user.email')->label('Email пользователя')->searchable(),
-                Tables\Columns\TextColumn::make('first_name')->label('Имя'),
-                Tables\Columns\TextColumn::make('last_name')->label('Фамилия')->searchable(),
+                Tables\Columns\TextColumn::make('id')->label('ID')->sortable()->grow(false),
+                Tables\Columns\TextColumn::make('user.id')
+                    ->label('ID польз.')
+                    ->tooltip('ID пользователя')
+                    ->sortable()
+                    ->grow(false)
+                    ->width('5.5rem'),
+                Tables\Columns\TextColumn::make('customer_replies_count')
+                    ->label('Сообщ.')
+                    ->tooltip('Новые сообщения')
+                    ->badge()
+                    ->color(static fn ($state): string => (int) $state > 0 ? 'warning' : 'gray')
+                    ->sortable()
+                    ->grow(false)
+                    ->width('5rem'),
+                Tables\Columns\TextColumn::make('full_name')
+                    ->label('ФИО')
+                    ->state(static function (Order $record): string {
+                        return collect([$record->last_name, $record->first_name, $record->middle_name])
+                            ->map(static fn (?string $part): string => trim((string) $part))
+                            ->filter()
+                            ->implode(' ');
+                    })
+                    ->searchable(['last_name', 'first_name', 'middle_name']),
                 Tables\Columns\TextColumn::make('email')->label('Email')->searchable(),
                 Tables\Columns\TextColumn::make('total_price_without_discount')->label('Без скидки')->money('RUB')->sortable(),
                 Tables\Columns\TextColumn::make('total_price')->label('Со скидкой')->money('RUB')->sortable(),
@@ -208,12 +227,6 @@ class OrderResource extends Resource
                         'delivered' => 'Доставлен',
                     ])
                     ->sortable(),
-                Tables\Columns\TextColumn::make('customer_replies_count')
-                    ->label('Новые сообщения')
-                    ->badge()
-                    ->color(static fn ($state): string => (int) $state > 0 ? 'warning' : 'gray')
-                    ->sortable(),
-                Tables\Columns\TextColumn::make('delivery_type')->label('Доставка'),
                 Tables\Columns\TextColumn::make('created_at')->label('Создан')->dateTime('d.m.Y H:i')->sortable(),
             ])
             ->filters([
