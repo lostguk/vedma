@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Shipping;
 
 use App\Models\Product;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 
@@ -61,9 +62,21 @@ final class ShippingCalculationService
             'query' => $params,
         ]);
 
-        $response = Http::acceptJson()
-            ->withToken($bearer, 'Bearer')
-            ->get(self::OFFERS_URL, $params);
+        try {
+            $response = Http::acceptJson()
+                ->withToken($bearer, 'Bearer')
+                ->timeout(10)
+                ->get(self::OFFERS_URL, $params);
+        } catch (ConnectionException $exception) {
+            Log::error('Metaship API connection error', [
+                'url' => self::OFFERS_URL,
+                'message' => $exception->getMessage(),
+            ]);
+
+            return [
+                'error' => 'Не удалось связаться с сервисом доставки',
+            ];
+        }
 
         Log::info('Metaship API response', ['body' => $response->body() ?? '']);
 
@@ -187,11 +200,19 @@ final class ShippingCalculationService
             return null;
         }
 
-        $response = Http::asForm()->post(self::AUTH_URL, [
-            'grant_type' => 'client_credentials',
-            'client_id' => $clientId,
-            'client_secret' => $clientSecret,
-        ]);
+        try {
+            $response = Http::asForm()->timeout(10)->post(self::AUTH_URL, [
+                'grant_type' => 'client_credentials',
+                'client_id' => $clientId,
+                'client_secret' => $clientSecret,
+            ]);
+        } catch (ConnectionException $exception) {
+            Log::error('Metaship token connection error', [
+                'message' => $exception->getMessage(),
+            ]);
+
+            return null;
+        }
 
         if ($response->failed()) {
             Log::error('Metaship token error', [

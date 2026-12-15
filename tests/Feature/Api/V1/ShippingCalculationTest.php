@@ -4,8 +4,11 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
+use App\Models\Category;
 use App\Models\Product;
+use App\Models\PromoCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Config;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
@@ -152,5 +155,96 @@ class ShippingCalculationTest extends TestCase
             ],
             'address' => 'Москва, ул. Пушкина, д. 1',
         ])->assertOk();
+    }
+
+    public function test_calculate_returns_error_when_metaship_is_unreachable(): void
+    {
+        Config::set('services.metaship.api_key', 'test-key');
+        Config::set('services.metaship.api_secret', 'test-secret');
+        $product = Product::factory()->create();
+
+        Http::fake(function (): void {
+            throw new ConnectionException('Connection refused');
+        });
+
+        $this->postJson('/api/v1/shipping/calculate', [
+            'products' => [
+                ['id' => $product->id, 'quantity' => 1],
+            ],
+            'address' => 'Москва, ул. Пушкина, д. 1',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.error', 'Не удалось получить bearer-токен Metaship');
+    }
+
+    public function test_charged_price_is_free_above_threshold(): void
+    {
+        $this->fakeMetashipOffer('350.00');
+        $product = Product::factory()->create(['price' => 70_001]);
+
+        $this->postJson('/api/v1/shipping/calculate', [
+            'products' => [
+                ['id' => $product->id, 'quantity' => 1],
+            ],
+            'address' => 'Москва, ул. Пушкина, д. 1',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.charged_price', 0);
+    }
+
+    public function test_charged_price_stays_carrier_price_at_threshold(): void
+    {
+        $this->fakeMetashipOffer('350.00');
+        $product = Product::factory()->create(['price' => 70_000]);
+
+        $this->postJson('/api/v1/shipping/calculate', [
+            'products' => [
+                ['id' => $product->id, 'quantity' => 1],
+            ],
+            'address' => 'Москва, ул. Пушкина, д. 1',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.charged_price', 350);
+    }
+
+    public function test_charged_price_uses_discounted_total(): void
+    {
+        $this->fakeMetashipOffer('350.00');
+        $category = Category::factory()->create();
+        $product = Product::factory()->create(['price' => 80_000]);
+        $product->categories()->attach($category->id);
+        $promo = PromoCode::factory()->create([
+            'discount_type' => 'percent',
+            'discount_value' => 20,
+            'start_date' => now()->subDay(),
+            'end_date' => now()->addDay(),
+        ]);
+        $promo->categories()->attach($category->id);
+
+        $this->postJson('/api/v1/shipping/calculate', [
+            'products' => [
+                ['id' => $product->id, 'quantity' => 1],
+            ],
+            'promo_code' => $promo->code,
+            'address' => 'Москва, ул. Пушкина, д. 1',
+        ])
+            ->assertOk()
+            ->assertJsonPath('data.charged_price', 350);
+    }
+
+    private function fakeMetashipOffer(string $total): void
+    {
+        Config::set('services.metaship.api_key', 'test-key');
+        Config::set('services.metaship.api_secret', 'test-secret');
+
+        Http::fake([
+            'https://api.metaship.ru/auth/access_token' => Http::response(['access_token' => 'test-token'], 200),
+            'https://api.metaship.ru/v2/offers*' => Http::response([
+                'PostOffice' => [[
+                    'delivery' => ['code' => 'RussianPost'],
+                    'service' => ['total' => $total],
+                ]],
+            ], 200),
+        ]);
     }
 }

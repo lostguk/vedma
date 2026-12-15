@@ -20,6 +20,7 @@ final class ShippingCalculateRequest extends FormRequest
             'products.*.id' => ['required', 'integer', 'exists:products,id'],
             'products.*.quantity' => ['required', 'integer', 'gte:1'],
             'address' => ['required', 'string', 'min:5', 'max:255'],
+            'promo_code' => ['nullable', 'string', 'max:32'],
         ];
     }
 
@@ -38,6 +39,8 @@ final class ShippingCalculateRequest extends FormRequest
             'address.string' => 'Адрес должен быть строкой.',
             'address.min' => 'Адрес слишком короткий.',
             'address.max' => 'Адрес слишком длинный.',
+            'promo_code.string' => 'Промокод должен быть строкой.',
+            'promo_code.max' => 'Промокод слишком длинный.',
         ];
     }
 
@@ -71,6 +74,12 @@ final class ShippingCalculateRequest extends FormRequest
                 'description' => 'Адрес доставки в формате с индексом (пример из доков Metaship).',
                 'type' => 'string',
                 'example' => '191025, г Санкт-Петербург, Центральный р-н, Невский пр-кт, д 106',
+            ],
+            'promo_code' => [
+                'description' => 'Промокод. Сумма заказа для бесплатной доставки считается уже с ним и с оптом.',
+                'type' => 'string',
+                'example' => 'SALE10',
+                'required' => false,
             ],
         ];
     }

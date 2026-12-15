@@ -85,7 +85,9 @@ class OrderResource extends Resource
                                 'Cdek' => 'CDEK',
                                 'PostOffice' => 'Почта',
                             ])->nullable(),
-                        //                        TextInput::make('delivery_price')->label('Стоимость доставки')->numeric()->nullable()->readOnly()->disabled(),
+                        Placeholder::make('delivery_price_label')
+                            ->label('Стоимость доставки')
+                            ->content(static fn (?Order $record): string => self::deliveryPriceLabel($record?->delivery_price)),
                         Select::make('delivery_status')
                             ->label('Статус доставки')
                             ->options([
@@ -197,6 +199,9 @@ class OrderResource extends Resource
                 Tables\Columns\TextColumn::make('email')->label('Email')->searchable(),
                 Tables\Columns\TextColumn::make('total_price_without_discount')->label('Без скидки')->money('RUB')->sortable(),
                 Tables\Columns\TextColumn::make('total_price')->label('Со скидкой')->money('RUB')->sortable(),
+                Tables\Columns\TextColumn::make('delivery_price')
+                    ->label('Доставка')
+                    ->state(static fn (Order $record): string => self::deliveryPriceLabel($record->delivery_price)),
                 Tables\Columns\TextColumn::make('status')
                     ->label('Статус оплаты')
                     ->badge()
@@ -283,6 +288,19 @@ class OrderResource extends Resource
                 ]),
             ])
             ->defaultSort('created_at', 'desc');
+    }
+
+    public static function deliveryPriceLabel(mixed $price): string
+    {
+        if ($price === null || $price === '') {
+            return 'Не требуется';
+        }
+
+        if ((int) $price === 0) {
+            return 'Бесплатно';
+        }
+
+        return number_format((int) $price, 0, ',', ' ').' ₽';
     }
 
     public static function getRelations(): array
