@@ -13,7 +13,6 @@ use App\Repositories\PromoCodeRepository;
 use App\Services\Auth\RegistrationService;
 use App\Services\Auth\VerificationResendLimiter;
 use App\Services\DaData\AddressSuggestService;
-use App\Services\Shipping\FreeDeliveryPrice;
 use App\Services\Shipping\ShippingCalculationService;
 use Illuminate\Auth\Events\Registered;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
@@ -33,7 +32,6 @@ final readonly class OrderService
         private RegistrationService $registrationService,
         private OrderCalculationService $orderCalculationService,
         private ShippingCalculationService $shippingCalculationService,
-        private FreeDeliveryPrice $freeDeliveryPrice,
         private ProductStockService $productStockService,
         private AddressSuggestService $addressSuggestService,
         private VerificationResendLimiter $verificationResendLimiter,
@@ -83,10 +81,8 @@ final readonly class OrderService
             $totalWithDiscount = (int) round((float) ($calculated['total_with_discount'] ?? 0));
 
             // 3.1. Серверный расчёт стоимости доставки через MetaShip.
-            // Свыше порога покупатель не платит перевозчику: в заказ пишется 0.
             $skipsDelivery = Product::everySkipsDelivery(collect($data['items'])->pluck('id')->all());
             $deliveryPrice = $skipsDelivery ? null : $this->calculateDeliveryPrice($data);
-            $deliveryPrice = $this->freeDeliveryPrice->apply($deliveryPrice, $totalWithDiscount);
 
             // 3.2. Списание остатков со склада
             $this->productStockService->deduct($calculatedItems);

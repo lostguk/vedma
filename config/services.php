@@ -42,11 +42,6 @@ return [
         'warehouse_id' => env('METASHIP_WAREHOUSE_ID'),
     ],
 
-    'shipping' => [
-        // Доставка бесплатна, когда сумма товаров строго больше этого порога.
-        'free_delivery_from' => (int) env('FREE_DELIVERY_FROM', 70_000),
-    ],
-
     'tbank' => [
         'base_url' => env('TBANK_BASE_URL', 'https://securepay.tinkoff.ru/v2'),
         'terminal_key' => env('TBANK_TERMINAL_KEY'),

@@ -6,7 +6,6 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Api\ApiController;
 use App\Http\Requests\Api\V1\ShippingCalculateRequest;
-use App\Services\Shipping\FreeDeliveryPrice;
 use App\Services\Shipping\ShippingCalculationService;
 use Illuminate\Http\JsonResponse;
 
@@ -24,22 +23,17 @@ final class ShippingController extends ApiController
     public function calculate(
         ShippingCalculateRequest $request,
         ShippingCalculationService $service,
-        FreeDeliveryPrice $freeDeliveryPrice,
     ): JsonResponse {
-        $products = $request->validated('products');
-        $result = $service->calculate($products, $request->validated('address'));
+        $result = $service->calculate(
+            $request->validated('products'),
+            $request->validated('address'),
+        );
 
         if ($result === [] || isset($result['error'])) {
             return $this->successResponse($result);
         }
 
-        $promoCode = $request->validated('promo_code');
-        $goodsTotal = $freeDeliveryPrice->goodsTotal(
-            $products,
-            is_string($promoCode) && $promoCode !== '' ? $promoCode : null,
-        );
-        $carrierPrice = $service->findCheapestPrice($result, 'PostOffice');
-        $result['charged_price'] = $freeDeliveryPrice->apply($carrierPrice, $goodsTotal);
+        $result['charged_price'] = $service->findCheapestPrice($result, 'PostOffice');
 
         return $this->successResponse($result);
     }

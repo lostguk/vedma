@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Feature\Api\V1;
 
-use App\Models\Category;
 use App\Models\Product;
-use App\Models\PromoCode;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Support\Facades\Config;
@@ -177,55 +175,15 @@ class ShippingCalculationTest extends TestCase
             ->assertJsonPath('data.error', 'Не удалось получить bearer-токен Metaship');
     }
 
-    public function test_charged_price_is_free_above_threshold(): void
+    public function test_charged_price_is_carrier_price_even_for_a_large_order(): void
     {
         $this->fakeMetashipOffer('350.00');
-        $product = Product::factory()->create(['price' => 70_001]);
-
-        $this->postJson('/api/v1/shipping/calculate', [
-            'products' => [
-                ['id' => $product->id, 'quantity' => 1],
-            ],
-            'address' => 'Москва, ул. Пушкина, д. 1',
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.charged_price', 0);
-    }
-
-    public function test_charged_price_stays_carrier_price_at_threshold(): void
-    {
-        $this->fakeMetashipOffer('350.00');
-        $product = Product::factory()->create(['price' => 70_000]);
-
-        $this->postJson('/api/v1/shipping/calculate', [
-            'products' => [
-                ['id' => $product->id, 'quantity' => 1],
-            ],
-            'address' => 'Москва, ул. Пушкина, д. 1',
-        ])
-            ->assertOk()
-            ->assertJsonPath('data.charged_price', 350);
-    }
-
-    public function test_charged_price_uses_discounted_total(): void
-    {
-        $this->fakeMetashipOffer('350.00');
-        $category = Category::factory()->create();
         $product = Product::factory()->create(['price' => 80_000]);
-        $product->categories()->attach($category->id);
-        $promo = PromoCode::factory()->create([
-            'discount_type' => 'percent',
-            'discount_value' => 20,
-            'start_date' => now()->subDay(),
-            'end_date' => now()->addDay(),
-        ]);
-        $promo->categories()->attach($category->id);
 
         $this->postJson('/api/v1/shipping/calculate', [
             'products' => [
                 ['id' => $product->id, 'quantity' => 1],
             ],
-            'promo_code' => $promo->code,
             'address' => 'Москва, ул. Пушкина, д. 1',
         ])
             ->assertOk()
